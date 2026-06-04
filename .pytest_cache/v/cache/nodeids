@@ -1,0 +1,4 @@
+[
+  "tests/test_auth.py::test_deposit_money_success",
+  "tests/test_basic.py::test_home"
+]

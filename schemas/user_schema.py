@@ -6,6 +6,7 @@ class UserCreate(BaseModel):
     name: str = Field(..., min_length=1)
     email: EmailStr
     password: str = Field(..., min_length=6)
+    role: str = Field(..., pattern="^(user|admin|auditor)$")
 
 class RefreshTokenRequest(BaseModel):
     refresh_token: str

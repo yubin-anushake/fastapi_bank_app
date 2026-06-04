@@ -18,7 +18,6 @@ def admin_route(current_user: User = Depends(require_role(["admin"]))):
 
     return StandardResponse(
         success = True,
-        data = None,
         message = f"Welcome admin {current_user.email}"
     )
 

@@ -1,0 +1,79 @@
+services:
+
+  api:
+
+    build: .
+
+    container_name: fastapi_app
+
+    ports:
+      - "8000:8000"
+
+    volumes:
+      - .:/app
+    # env_file:
+    # - .env
+
+    environment:
+      DATABASE_URL: postgresql://postgres:1010@db:5432/bank_db
+      SECRET_KEY: supersecret
+      ALGORITHM: HS256
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+  redis:
+
+    image: redis:8
+
+    container_name: redis_container
+
+    ports:
+      - "6379:6379"
+
+  db:
+
+    image: postgres:17
+
+    container_name: bank_db
+
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 1010
+      POSTGRES_DB: bank_db
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  celery:
+
+    build: .
+
+    container_name: celery_worker
+
+    command: celery -A celery_worker worker --loglevel=info
+
+    volumes:
+      - .:/app
+
+    environment:
+      DATABASE_URL: postgresql://postgres:1010@db:5432/bank_db
+      SECRET_KEY: supersecret
+      ALGORITHM: HS256
+
+    depends_on:
+      - redis
+      - db
+
+volumes:
+  postgres_data:

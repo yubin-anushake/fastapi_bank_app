@@ -1,4 +1,5 @@
 from fastapi import Depends
+import os
 from fastapi.security import OAuth2PasswordBearer
 from passlib.context import CryptContext
 from jose import jwt, JWTError
@@ -6,8 +7,10 @@ from jose.exceptions import ExpiredSignatureError
 from datetime import datetime, UTC, timedelta
 from sqlalchemy.orm import Session
 from model.user_model import User
+import time
 from model.account_model import Account
 from db.database import get_db
+from services.token_blacklist import is_blacklisted
 from exceptions.custom_exceptions import (
     NotFoundException,
     BadRequestException,
@@ -15,8 +18,8 @@ from exceptions.custom_exceptions import (
     UnauthorizedException
 )
 
-SECRET_KEY = "supersecret"
-ALGORITHM = "HS256"
+SECRET_KEY = os.getenv("SECRET_KEY")
+ALGORITHM = os.getenv("ALGORITHM")
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated ="auto")
 
@@ -62,16 +65,21 @@ def create_refresh_token(user_id: int):
         algorithm=ALGORITHM
     )
 
-def create_user(db: Session, email: str, password: str):
+def create_user(db: Session, name: str, email: str, password: str, role: str):
 
     result = email_validate(db, email)
 
     if result:
         raise BadRequestException("Email already registered")
     
+    if not name:
+        raise BadRequestException("Name is required")
+    
     hashed_password = hash_password(password)
     user = User(
+        name=name,
         email=email,
+        role=role,
         password_hash = hashed_password
     )
     
@@ -110,6 +118,9 @@ def get_accounts(db: Session):
     return db.query(Account).all()
 
 def get_current_user(db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)):
+
+    if is_blacklisted(token):
+        raise UnauthorizedException("Token revoked")
 
     try:
 
